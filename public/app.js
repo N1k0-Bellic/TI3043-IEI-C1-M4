@@ -268,8 +268,15 @@
   }
 
   // ---------- historial clínico (CV-04) ----------
+  // El identificador consultado se conserva al redibujar, para ver de qué animal es el historial mostrado.
+  const formHistorial = { rut: null, animal: '' };
+
   function vistaHistorial() {
-    const animal = h('input', { id: 'animalH', placeholder: 'SIM-000001', maxlength: '40' });
+    if (formHistorial.rut !== sesion.rut) Object.assign(formHistorial, { rut: sesion.rut, animal: '' });
+    const animal = h('input', {
+      id: 'animalH', placeholder: 'SIM-000001', maxlength: '40', value: formHistorial.animal,
+      oninput: (ev) => { formHistorial.animal = ev.target.value; }
+    });
     const datos = estado.historial;
     return h('section', { class: 'tarjeta' },
       h('h2', {}, 'Historial clínico'),
@@ -281,11 +288,12 @@
         }) }, 'Consultar')),
       datos ? (datos.datos.length === 0
         ? h('p', { class: 'ayuda' }, `${datos.animalId} no tiene atenciones registradas.`)
-        : datos.datos.map((f) => h('div', { class: 'ficha' },
-          h('strong', {}, `${fechaHora(f.creada)} · cita ${f.citaId}`),
-          h('p', {}, h('b', {}, 'Diagnóstico: '), f.diagnostico),
-          h('p', {}, h('b', {}, 'Tratamiento: '), f.tratamiento),
-          f.receta ? h('p', {}, h('b', {}, 'Receta: '), f.receta) : null))) : null);
+        : [h('p', { class: 'ayuda' }, `Historial de ${datos.animalId}: ${datos.total} atención(es).`),
+          ...datos.datos.map((f) => h('div', { class: 'ficha' },
+            h('strong', {}, `${fechaHora(f.creada)} · cita ${f.citaId}`),
+            h('p', {}, h('b', {}, 'Diagnóstico: '), f.diagnostico),
+            h('p', {}, h('b', {}, 'Tratamiento: '), f.tratamiento),
+            f.receta ? h('p', {}, h('b', {}, 'Receta: '), f.receta) : null))]) : null);
   }
 
   // ---------- pantalla ----------
