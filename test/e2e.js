@@ -339,6 +339,13 @@ function diaHabil(dias, tz) {
     const otra = await pedir('POST', '/api/consultorio/citas/ausentes', 'tok-vet');
     assert.strictEqual(otra.datos.marcadas, 0, 'debe ser idempotente');
   });
+    await prueba('cita agendada vencida tambien pasa a ausente y "ausente" es final', async () => {
+    const pasado = new Date(Date.now() - 5 * 3600000);
+    await dao.insertarCita({ citaId: 'C-VENCIDA-2', animalId: 'SIM-000001', solicitanteRut: '11111111-1', veterinarioId: cfg.veterinarios[1], motivo: '', creada: iso(new Date()), actualizada: iso(new Date()), historial: [], inicio: iso(pasado), fin: iso(new Date(pasado.getTime() + 1800000)), estado: 'agendada', activa: true });
+    esperar(await pedir('POST', '/api/consultorio/citas/ausentes', 'tok-vet'), 200);
+    assert.strictEqual((await pedir('GET', '/api/consultorio/citas/C-VENCIDA-2', 'tok-vet')).datos.estado, 'ausente');
+    esperar(await pedir('PATCH', '/api/consultorio/citas/C-VENCIDA-2/estado', 'tok-vecino1', { estado: 'confirmada' }), 409, 'TRANSICION_INVALIDA');
+  });
 
   console.log('\nVerificaciones declaradas en entrega.json');
   const entrega = require('../entrega.json');
