@@ -9,7 +9,7 @@
   let sesion = null;
   try { sesion = JSON.parse(sessionStorage.getItem('sesion')); } catch (e) { sesion = null; }
 
-  const estado = { aviso: null, horarios: [], elegido: null, citas: null, abierta: null, historial: null };
+  const estado = { aviso: null, horarios: [], elegido: null, citas: null, abierta: null, cancelarPendiente: null, historial: null };
 
   // ---------- utilidades ----------
   function h(tag, props, ...hijos) {
@@ -57,7 +57,7 @@
   function cerrarSesion(mensaje) {
     sesion = null;
     try { sessionStorage.removeItem('sesion'); } catch (e) { /* sin almacenamiento: nada que borrar */ }
-    Object.assign(estado, { horarios: [], elegido: null, citas: null, abierta: null, historial: null });
+    Object.assign(estado, { horarios: [], elegido: null, citas: null, abierta: null, cancelarPendiente: null, historial: null });
     if (mensaje) aviso('error', mensaje);
   }
 
@@ -136,6 +136,7 @@
 
   async function cambiar(citaId, nuevo, extra) {
     await api('PATCH', `/api/consultorio/citas/${encodeURIComponent(citaId)}/estado`, { estado: nuevo, ...(extra || {}) });
+    if (nuevo === 'cancelada') estado.cancelarPendiente = null;
     estado.abierta = null;
     aviso('ok', `Cita ${citaId}: ahora está "${nuevo}".`);
     await cargarCitas();
@@ -178,10 +179,19 @@
               h('td', {}, h('span', { class: `estado ${c.estado}` }, c.estado)),
               h('td', {}, h('div', { class: 'acciones' },
                 activa && puedeGestionar && c.estado === 'agendada' ? h('button', { class: 'sec', onclick: () => accion(() => cambiar(c.citaId, 'confirmada')) }, 'Confirmar') : null,
-                activa && puedeGestionar ? h('button', { class: 'peligro', onclick: () => accion(() => cambiar(c.citaId, 'cancelada')) }, 'Cancelar') : null,
+                activa && puedeGestionar && estado.cancelarPendiente !== c.citaId ? h('button', {
+                  class: 'peligro',
+                  onclick: () => { estado.cancelarPendiente = c.citaId; dibujar(); }
+                }, 'Cancelar') : null,
                 activa && esVet ? h('button', { onclick: () => { estado.abierta = c.citaId; dibujar(); } }, 'Atender') : null)));
             const filas = [fila];
             if (estado.abierta === c.citaId) filas.push(h('tr', {}, h('td', { colspan: '6' }, formularioAtencion(c))));
+            if (estado.cancelarPendiente === c.citaId) filas.push(h('tr', {}, h('td', { colspan: '6' },
+              h('div', { class: 'confirmacion-cancelacion', role: 'group', 'aria-label': `Confirmar cancelación de cita ${c.citaId}` },
+                h('p', {}, `¿Seguro que deseas cancelar la cita ${c.citaId}?`),
+                h('div', { class: 'acciones' },
+                  h('button', { class: 'peligro', onclick: () => accion(() => cambiar(c.citaId, 'cancelada')) }, 'Sí, cancelar'),
+                  h('button', { class: 'sec', onclick: () => { estado.cancelarPendiente = null; dibujar(); } }, 'Volver'))))));
             return filas;
           })))),
       estado.citas ? h('p', { class: 'ayuda' }, `${estado.citas.total} cita(s) en total.`) : null);

@@ -43,4 +43,6 @@ th { color: var(--suave); font-weight: 600; }
 .acciones button { padding: .2rem .6rem; font-size: .82rem; }
 .ayuda { color: var(--suave); font-size: .82rem; }
 .ficha { border-left: 3px solid var(--primario); padding: .2rem .8rem; margin: .6rem 0; }
+.confirmacion-cancelacion { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .6rem; padding: .7rem; border: 1px solid var(--error); border-radius: 6px; background: color-mix(in srgb, var(--error) 10%, transparent); }
+.confirmacion-cancelacion p { margin: 0; }
 .tabla-scroll { overflow-x: auto; }
