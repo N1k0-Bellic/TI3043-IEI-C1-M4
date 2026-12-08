@@ -74,6 +74,6 @@ src/clientes.js   llamadas al núcleo y al M1 (con tiempo máximo)
 src/dao/          memoria.js (pruebas) y mongo.js (producción, índices únicos y TTL)
 src/tiempo.js     bloques de 30 min en hora local <-> ISO UTC
 public/           interfaz (login contra el núcleo, agendar, cancelar y reagendar citas, atender, historial)
-test/e2e.js       61 pruebas con núcleo y M1 simulados
+test/e2e.js       62 pruebas con núcleo y M1 simulados
 entrega.json      una verificación por historia
 ```
