@@ -137,19 +137,24 @@
   async function cambiar(citaId, nuevo, extra) {
     await api('PATCH', `/api/consultorio/citas/${encodeURIComponent(citaId)}/estado`, { estado: nuevo, ...(extra || {}) });
     estado.abierta = null;
+    estado.borrador = null;
     aviso('ok', `Cita ${citaId}: ahora está "${nuevo}".`);
     await cargarCitas();
   }
 
   function formularioAtencion(c) {
-    const dx = h('textarea', { id: 'dx', placeholder: 'Diagnóstico (obligatorio)' });
-    const tx = h('textarea', { id: 'tx', placeholder: 'Tratamiento o indicaciones (obligatorio)' });
-    const rx = h('textarea', { id: 'rx', placeholder: 'Receta (si corresponde)' });
+    if (!estado.borrador || estado.borrador.citaId !== c.citaId) {
+      estado.borrador = { citaId: c.citaId, diagnostico: '', tratamiento: '', receta: '' };
+    }
+    const b = estado.borrador;
+    const dx = h('textarea', { id: 'dx', placeholder: 'Diagnóstico (obligatorio)', oninput: (e) => { b.diagnostico = e.target.value; } }, b.diagnostico);
+    const tx = h('textarea', { id: 'tx', placeholder: 'Tratamiento o indicaciones (obligatorio)', oninput: (e) => { b.tratamiento = e.target.value; } }, b.tratamiento);
+    const rx = h('textarea', { id: 'rx', placeholder: 'Receta (si corresponde)', oninput: (e) => { b.receta = e.target.value; } }, b.receta);
     return h('div', { class: 'ficha' },
       h('label', {}, 'Diagnóstico'), dx, h('label', {}, 'Tratamiento o indicaciones'), tx, h('label', {}, 'Receta'), rx,
       h('p', { class: 'acciones' },
         h('button', {
-          onclick: () => accion(() => cambiar(c.citaId, 'atendida', { ficha: { diagnostico: dx.value, tratamiento: tx.value, receta: rx.value } }))
+          onclick: () => { estado.abierta = null; estado.borrador = null; dibujar(); }
         }, 'Guardar atención'),
         h('button', { class: 'sec', onclick: () => { estado.abierta = null; dibujar(); } }, 'Cerrar')));
   }
