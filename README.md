@@ -23,6 +23,17 @@ node --env-file=.env src/index.js      # http://localhost:4000
 - Copia local del núcleo (`nucleo-tr-local`, puerto 3000): `NUCLEO_URL=http://localhost:3000`. **No trae M1**, así que agendar fallará con 503 hasta que `M1_URL` apunte a uno.
 - Sin Atlas, solo para desarrollar: `ALLOW_MEMORY=1 npm run dev` (los datos se pierden al reiniciar).
 - Pruebas: `npm test` (no necesita red ni Atlas: levanta un núcleo y un M1 simulados y usa memoria).
+## Cómo probar CV-06 (ausentes automáticas)
+
+- Automático: el servidor revisa cada 60 s y antes de listar o modificar citas; toda cita `agendada` o `confirmada` cuya hora terminó pasa a `ausente`. Las `atendida` y `cancelada` no cambian.
+- Manual (veterinario, jefatura o admin): botón **"Marcar ausentes ahora"** en la agenda, o:
+
+```bash
+curl -X POST http://localhost:4000/api/consultorio/citas/ausentes -H "Authorization: Bearer <token-veterinario>"
+# -> 200 {"marcadas": N, "hora": "..."}
+```
+
+- Pruebas: `npm test`, sección "CV-06 Ausentes automáticas".
 
 ## Variables de entorno
 
@@ -74,6 +85,6 @@ src/clientes.js   llamadas al núcleo y al M1 (con tiempo máximo)
 src/dao/          memoria.js (pruebas) y mongo.js (producción, índices únicos y TTL)
 src/tiempo.js     bloques de 30 min en hora local <-> ISO UTC
 public/           interfaz (login contra el núcleo, agendar, citas, atender, historial)
-test/e2e.js       61 pruebas con núcleo y M1 simulados
+test/e2e.js       62 pruebas con núcleo y M1 simulados
 entrega.json      una verificación por historia
 ```
