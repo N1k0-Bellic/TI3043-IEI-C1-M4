@@ -9,7 +9,7 @@
   let sesion = null;
   try { sesion = JSON.parse(sessionStorage.getItem('sesion')); } catch (e) { sesion = null; }
 
-  const estado = { aviso: null, horarios: [], elegido: null, citas: null, abierta: null, cancelarPendiente: null, historial: null };
+  const estado = { aviso: null, horarios: [], elegido: null, citas: null, abierta: null, cancelarPendiente: null, reagenda: null, historial: null };
 
   // ---------- utilidades ----------
   function h(tag, props, ...hijos) {
@@ -57,7 +57,7 @@
   function cerrarSesion(mensaje) {
     sesion = null;
     try { sessionStorage.removeItem('sesion'); } catch (e) { /* sin almacenamiento: nada que borrar */ }
-    Object.assign(estado, { horarios: [], elegido: null, citas: null, abierta: null, cancelarPendiente: null, historial: null });
+    Object.assign(estado, { horarios: [], elegido: null, citas: null, abierta: null, cancelarPendiente: null, reagenda: null, historial: null });
     if (mensaje) aviso('error', mensaje);
   }
 
@@ -137,9 +137,59 @@
   async function cambiar(citaId, nuevo, extra) {
     await api('PATCH', `/api/consultorio/citas/${encodeURIComponent(citaId)}/estado`, { estado: nuevo, ...(extra || {}) });
     if (nuevo === 'cancelada') estado.cancelarPendiente = null;
+    estado.reagenda = null;
     estado.abierta = null;
     aviso('ok', `Cita ${citaId}: ahora está "${nuevo}".`);
     await cargarCitas();
+  }
+
+  async function verHorariosReagenda(citaId, fecha) {
+    const d = await api('GET', `/api/consultorio/horarios?fecha=${encodeURIComponent(fecha)}&limit=100`);
+    estado.reagenda = { citaId, fecha, horarios: d.datos, elegido: null, consultada: true };
+    if (d.datos.length === 0) aviso('error', 'No hay bloques libres ese día (fines de semana y fechas pasadas no tienen atención).');
+  }
+
+  function formularioReagenda(c) {
+    const solicitud = estado.reagenda;
+    const fecha = h('input', {
+      id: 'fechaReagenda',
+      type: 'date',
+      value: solicitud.fecha,
+      onchange: () => {
+        if (!estado.reagenda || estado.reagenda.citaId !== c.citaId) return;
+        estado.reagenda.fecha = fecha.value;
+        estado.reagenda.horarios = [];
+        estado.reagenda.elegido = null;
+        estado.reagenda.consultada = false;
+        dibujar();
+      }
+    });
+    return h('div', { class: 'ficha' },
+      h('label', { for: 'fechaReagenda' }, 'Nueva fecha'), fecha,
+      h('p', { class: 'acciones' },
+        h('button', {
+          class: 'sec',
+          disabled: !solicitud.fecha,
+          onclick: () => accion(() => verHorariosReagenda(c.citaId, fecha.value))
+        }, 'Ver horarios disponibles')),
+      h('div', { class: 'bloques' }, solicitud.horarios.map((b) =>
+        h('button', {
+          class: solicitud.elegido === b ? 'elegido' : '',
+          onclick: () => { estado.reagenda.elegido = b; dibujar(); }
+        }, `${hora(b.inicio)} · ${b.veterinarioId}`))),
+      !solicitud.consultada ? h('p', { class: 'ayuda' }, 'Selecciona una fecha y consulta los horarios disponibles.') : null,
+      h('p', { class: 'acciones' },
+        h('button', {
+          disabled: !solicitud.elegido,
+          onclick: () => accion(async () => {
+            const inicio = solicitud.elegido.inicio;
+            await api('PATCH', `/api/consultorio/citas/${encodeURIComponent(c.citaId)}/horario`, { inicio });
+            estado.reagenda = null;
+            aviso('ok', `Cita ${c.citaId} reagendada para ${fechaHora(inicio)}.`);
+            await cargarCitas();
+          })
+        }, 'Guardar nuevo horario'),
+        h('button', { class: 'sec', onclick: () => { estado.reagenda = null; dibujar(); } }, 'Volver')));
   }
 
   function formularioAtencion(c) {
@@ -179,13 +229,25 @@
               h('td', {}, h('span', { class: `estado ${c.estado}` }, c.estado)),
               h('td', {}, h('div', { class: 'acciones' },
                 activa && puedeGestionar && c.estado === 'agendada' ? h('button', { class: 'sec', onclick: () => accion(() => cambiar(c.citaId, 'confirmada')) }, 'Confirmar') : null,
+                puedeGestionar && c.estado === 'agendada' ? h('button', {
+                  class: 'sec',
+                  onclick: () => {
+                    if (estado.reagenda && estado.reagenda.citaId === c.citaId) estado.reagenda = null;
+                    else {
+                      estado.reagenda = { citaId: c.citaId, fecha: '', horarios: [], elegido: null, consultada: false };
+                      estado.cancelarPendiente = null;
+                    }
+                    dibujar();
+                  }
+                }, estado.reagenda && estado.reagenda.citaId === c.citaId ? 'Cerrar' : 'Reagendar') : null,
                 activa && puedeGestionar && estado.cancelarPendiente !== c.citaId ? h('button', {
                   class: 'peligro',
-                  onclick: () => { estado.cancelarPendiente = c.citaId; dibujar(); }
+                  onclick: () => { estado.cancelarPendiente = c.citaId; estado.reagenda = null; dibujar(); }
                 }, 'Cancelar') : null,
                 activa && esVet ? h('button', { onclick: () => { estado.abierta = c.citaId; dibujar(); } }, 'Atender') : null)));
             const filas = [fila];
             if (estado.abierta === c.citaId) filas.push(h('tr', {}, h('td', { colspan: '6' }, formularioAtencion(c))));
+            if (estado.reagenda && estado.reagenda.citaId === c.citaId) filas.push(h('tr', {}, h('td', { colspan: '6' }, formularioReagenda(c))));
             if (estado.cancelarPendiente === c.citaId) filas.push(h('tr', {}, h('td', { colspan: '6' },
               h('div', { class: 'confirmacion-cancelacion', role: 'group', 'aria-label': `Confirmar cancelación de cita ${c.citaId}` },
                 h('p', {}, `¿Seguro que deseas cancelar la cita ${c.citaId}?`),
