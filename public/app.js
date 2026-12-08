@@ -97,11 +97,18 @@
     if (d.datos.length === 0) aviso('error', 'No hay bloques libres ese día (fines de semana y fechas pasadas no tienen atención).');
   }
 
+  // Lo escrito en el formulario sobrevive a los redibujados (ver horarios, elegir bloque, error de la API).
+  // Se reinicia al cambiar de usuario para no mostrar datos de la sesión anterior.
+  const formAgendar = { rut: null, animal: '', solicitante: '', fecha: '', motivo: '' };
+
   function vistaAgendar() {
-    const animal = h('input', { id: 'animal', placeholder: 'SIM-000001', maxlength: '40' });
-    const solicitante = sesion.perfil === 'funcionario' ? h('input', { id: 'solicitante', placeholder: '11111111-1' }) : null;
-    const fecha = h('input', { id: 'fecha', type: 'date' });
-    const motivo = h('input', { id: 'motivo', maxlength: '200', placeholder: 'Control sano, vacunación…' });
+    if (formAgendar.rut !== sesion.rut) Object.assign(formAgendar, { rut: sesion.rut, animal: '', solicitante: '', fecha: '', motivo: '' });
+    const guardar = (campo) => (ev) => { formAgendar[campo] = ev.target.value; };
+    const animal = h('input', { id: 'animal', placeholder: 'SIM-000001', maxlength: '40', value: formAgendar.animal, oninput: guardar('animal') });
+    const solicitante = sesion.perfil === 'funcionario'
+      ? h('input', { id: 'solicitante', placeholder: '11111111-1', value: formAgendar.solicitante, oninput: guardar('solicitante') }) : null;
+    const fecha = h('input', { id: 'fecha', type: 'date', value: formAgendar.fecha, oninput: guardar('fecha'), onchange: guardar('fecha') });
+    const motivo = h('input', { id: 'motivo', maxlength: '200', placeholder: 'Control sano, vacunación…', value: formAgendar.motivo, oninput: guardar('motivo') });
     return h('section', { class: 'tarjeta' },
       h('h2', {}, 'Agendar una cita'),
       h('div', { class: 'fila' },
@@ -122,6 +129,7 @@
           if (estado.elegido) { cuerpo.inicio = estado.elegido.inicio; cuerpo.veterinarioId = estado.elegido.veterinarioId; }
           const c = await api('POST', '/api/consultorio/citas', cuerpo);
           estado.horarios = []; estado.elegido = null;
+          Object.assign(formAgendar, { animal: '', solicitante: '', fecha: '', motivo: '' });
           aviso('ok', `Cita ${c.citaId} agendada para ${fechaHora(c.inicio)}.`);
           await cargarCitas();
         })
@@ -260,8 +268,15 @@
   }
 
   // ---------- historial clínico (CV-04) ----------
+  // El identificador consultado se conserva al redibujar, para ver de qué animal es el historial mostrado.
+  const formHistorial = { rut: null, animal: '' };
+
   function vistaHistorial() {
-    const animal = h('input', { id: 'animalH', placeholder: 'SIM-000001', maxlength: '40' });
+    if (formHistorial.rut !== sesion.rut) Object.assign(formHistorial, { rut: sesion.rut, animal: '' });
+    const animal = h('input', {
+      id: 'animalH', placeholder: 'SIM-000001', maxlength: '40', value: formHistorial.animal,
+      oninput: (ev) => { formHistorial.animal = ev.target.value; }
+    });
     const datos = estado.historial;
     return h('section', { class: 'tarjeta' },
       h('h2', {}, 'Historial clínico'),
@@ -273,11 +288,12 @@
         }) }, 'Consultar')),
       datos ? (datos.datos.length === 0
         ? h('p', { class: 'ayuda' }, `${datos.animalId} no tiene atenciones registradas.`)
-        : datos.datos.map((f) => h('div', { class: 'ficha' },
-          h('strong', {}, `${fechaHora(f.creada)} · cita ${f.citaId}`),
-          h('p', {}, h('b', {}, 'Diagnóstico: '), f.diagnostico),
-          h('p', {}, h('b', {}, 'Tratamiento: '), f.tratamiento),
-          f.receta ? h('p', {}, h('b', {}, 'Receta: '), f.receta) : null))) : null);
+        : [h('p', { class: 'ayuda' }, `Historial de ${datos.animalId}: ${datos.total} atención(es).`),
+          ...datos.datos.map((f) => h('div', { class: 'ficha' },
+            h('strong', {}, `${fechaHora(f.creada)} · cita ${f.citaId}`),
+            h('p', {}, h('b', {}, 'Diagnóstico: '), f.diagnostico),
+            h('p', {}, h('b', {}, 'Tratamiento: '), f.tratamiento),
+            f.receta ? h('p', {}, h('b', {}, 'Receta: '), f.receta) : null))]) : null);
   }
 
   // ---------- pantalla ----------
