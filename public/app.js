@@ -9,7 +9,17 @@
   let sesion = null;
   try { sesion = JSON.parse(sessionStorage.getItem('sesion')); } catch (e) { sesion = null; }
 
-  const estado = { aviso: null, horarios: [], elegido: null, citas: null, abierta: null, cancelarPendiente: null, reagenda: null, historial: null };
+  const estado = {
+    aviso: null,
+    horarios: [],
+    elegido: null,
+    citas: null,
+    abierta: null,
+    cancelarPendiente: null,
+    reagenda: null,
+    historial: null,
+    bitacora: null
+  };
 
   // ---------- utilidades ----------
   function h(tag, props, ...hijos) {
@@ -57,7 +67,16 @@
   function cerrarSesion(mensaje) {
     sesion = null;
     try { sessionStorage.removeItem('sesion'); } catch (e) { /* sin almacenamiento: nada que borrar */ }
-    Object.assign(estado, { horarios: [], elegido: null, citas: null, abierta: null, cancelarPendiente: null, reagenda: null, historial: null });
+    Object.assign(estado, {
+      horarios: [],
+      elegido: null,
+      citas: null,
+      abierta: null,
+      cancelarPendiente: null,
+      reagenda: null,
+      historial: null,
+      bitacora: null
+    });
     if (mensaje) aviso('error', mensaje);
   }
 
@@ -80,13 +99,18 @@
       h('form', {
         onsubmit: (ev) => {
           ev.preventDefault();
-          accion(async () => { await iniciarSesion(rut.value.trim(), clave.value); aviso('ok', `Bienvenido/a, ${sesion.nombre}`); await cargarCitas(); });
+          accion(async () => {
+            await iniciarSesion(rut.value.trim(), clave.value);
+            aviso('ok', `Bienvenido/a, ${sesion.nombre}`);
+            await cargarCitas();
+            if (['jefatura', 'admin'].includes(sesion.perfil)) await cargarBitacora();
+          });
         }
       },
       h('label', { for: 'rut' }, 'RUT (sin puntos, con guión)'), rut,
       h('label', { for: 'clave' }, 'Clave'), clave,
       h('p', {}, h('button', { type: 'submit' }, 'Entrar')),
-      h('p', { class: 'ayuda' }, 'Se usan los usuarios del núcleo. Ejemplos: 11111111-1 (vecino), 13333333-9 (comunitario), 15555555-6 (veterinario), 17777777-3 (funcionario).')));
+      h('p', { class: 'ayuda' }, 'Se usan los usuarios del núcleo. Ejemplos: 11111111-1 (vecino), 13333333-9 (comunitario), 15555555-6 (veterinario), 17777777-3 (funcionario), 19999999-0 (jefatura).')));
   }
 
   // ---------- agendar (CV-01, CV-05) ----------
@@ -97,18 +121,11 @@
     if (d.datos.length === 0) aviso('error', 'No hay bloques libres ese día (fines de semana y fechas pasadas no tienen atención).');
   }
 
-  // Lo escrito en el formulario sobrevive a los redibujados (ver horarios, elegir bloque, error de la API).
-  // Se reinicia al cambiar de usuario para no mostrar datos de la sesión anterior.
-  const formAgendar = { rut: null, animal: '', solicitante: '', fecha: '', motivo: '' };
-
   function vistaAgendar() {
-    if (formAgendar.rut !== sesion.rut) Object.assign(formAgendar, { rut: sesion.rut, animal: '', solicitante: '', fecha: '', motivo: '' });
-    const guardar = (campo) => (ev) => { formAgendar[campo] = ev.target.value; };
-    const animal = h('input', { id: 'animal', placeholder: 'SIM-000001', maxlength: '40', value: formAgendar.animal, oninput: guardar('animal') });
-    const solicitante = sesion.perfil === 'funcionario'
-      ? h('input', { id: 'solicitante', placeholder: '11111111-1', value: formAgendar.solicitante, oninput: guardar('solicitante') }) : null;
-    const fecha = h('input', { id: 'fecha', type: 'date', value: formAgendar.fecha, oninput: guardar('fecha'), onchange: guardar('fecha') });
-    const motivo = h('input', { id: 'motivo', maxlength: '200', placeholder: 'Control sano, vacunación…', value: formAgendar.motivo, oninput: guardar('motivo') });
+    const animal = h('input', { id: 'animal', placeholder: 'SIM-000001', maxlength: '40' });
+    const solicitante = sesion.perfil === 'funcionario' ? h('input', { id: 'solicitante', placeholder: '11111111-1' }) : null;
+    const fecha = h('input', { id: 'fecha', type: 'date' });
+    const motivo = h('input', { id: 'motivo', maxlength: '200', placeholder: 'Control sano, vacunación…' });
     return h('section', { class: 'tarjeta' },
       h('h2', {}, 'Agendar una cita'),
       h('div', { class: 'fila' },
@@ -129,7 +146,6 @@
           if (estado.elegido) { cuerpo.inicio = estado.elegido.inicio; cuerpo.veterinarioId = estado.elegido.veterinarioId; }
           const c = await api('POST', '/api/consultorio/citas', cuerpo);
           estado.horarios = []; estado.elegido = null;
-          Object.assign(formAgendar, { animal: '', solicitante: '', fecha: '', motivo: '' });
           aviso('ok', `Cita ${c.citaId} agendada para ${fechaHora(c.inicio)}.`);
           await cargarCitas();
         })
@@ -268,15 +284,8 @@
   }
 
   // ---------- historial clínico (CV-04) ----------
-  // El identificador consultado se conserva al redibujar, para ver de qué animal es el historial mostrado.
-  const formHistorial = { rut: null, animal: '' };
-
   function vistaHistorial() {
-    if (formHistorial.rut !== sesion.rut) Object.assign(formHistorial, { rut: sesion.rut, animal: '' });
-    const animal = h('input', {
-      id: 'animalH', placeholder: 'SIM-000001', maxlength: '40', value: formHistorial.animal,
-      oninput: (ev) => { formHistorial.animal = ev.target.value; }
-    });
+    const animal = h('input', { id: 'animalH', placeholder: 'SIM-000001', maxlength: '40' });
     const datos = estado.historial;
     return h('section', { class: 'tarjeta' },
       h('h2', {}, 'Historial clínico'),
@@ -288,12 +297,37 @@
         }) }, 'Consultar')),
       datos ? (datos.datos.length === 0
         ? h('p', { class: 'ayuda' }, `${datos.animalId} no tiene atenciones registradas.`)
-        : [h('p', { class: 'ayuda' }, `Historial de ${datos.animalId}: ${datos.total} atención(es).`),
-          ...datos.datos.map((f) => h('div', { class: 'ficha' },
-            h('strong', {}, `${fechaHora(f.creada)} · cita ${f.citaId}`),
-            h('p', {}, h('b', {}, 'Diagnóstico: '), f.diagnostico),
-            h('p', {}, h('b', {}, 'Tratamiento: '), f.tratamiento),
-            f.receta ? h('p', {}, h('b', {}, 'Receta: '), f.receta) : null))]) : null);
+        : datos.datos.map((f) => h('div', { class: 'ficha' },
+          h('strong', {}, `${fechaHora(f.creada)} · cita ${f.citaId}`),
+          h('p', {}, h('b', {}, 'Diagnóstico: '), f.diagnostico),
+          h('p', {}, h('b', {}, 'Tratamiento: '), f.tratamiento),
+          f.receta ? h('p', {}, h('b', {}, 'Receta: '), f.receta) : null))) : null);
+  }
+
+  // ---------- bitácora (jefatura) ----------
+  async function cargarBitacora() {
+    const d = await api('GET', '/api/consultorio/bitacora?limit=50');
+    estado.bitacora = d;
+  }
+
+  function vistaBitacora() {
+    const datos = estado.bitacora;
+    const filas = datos ? datos.datos : [];
+    return h('section', { class: 'tarjeta' },
+      h('div', { class: 'fila' },
+        h('h2', {}, 'Bitácora de acciones'),
+        h('button', { class: 'sec', onclick: () => accion(cargarBitacora) }, 'Actualizar')),
+      !datos ? h('p', { class: 'ayuda' }, 'Cargando bitácora…') :
+        filas.length === 0 ? h('p', { class: 'ayuda' }, 'No hay registros en la bitácora.') :
+          h('div', { class: 'tabla-scroll' }, h('table', {},
+            h('thead', {}, h('tr', {}, ['Fecha/Hora', 'RUT', 'Perfil', 'Acción', 'Recurso'].map((t) => h('th', {}, t)))),
+            h('tbody', {}, filas.map((b) => h('tr', {},
+              h('td', {}, fechaHora(b.fecha)),
+              h('td', {}, b.rut),
+              h('td', {}, b.perfil),
+              h('td', {}, b.accion),
+              h('td', {}, b.recurso || '—'))))),
+      datos ? h('p', { class: 'ayuda' }, `${datos.total} registro(s) en total.`) : null);
   }
 
   // ---------- pantalla ----------
@@ -314,14 +348,25 @@
     if (['vecino', 'comunitario', 'funcionario'].includes(sesion.perfil)) app.append(vistaAgendar());
     app.append(vistaCitas());
     if (['vecino', 'comunitario', 'veterinario'].includes(sesion.perfil)) app.append(vistaHistorial());
-    if (!['vecino', 'comunitario', 'funcionario', 'veterinario'].includes(sesion.perfil)) {
+    if (['jefatura', 'admin'].includes(sesion.perfil)) {
+      if (!estado.bitacora) { cargarBitacora().then(dibujar).catch(() => {}); }
+      app.append(vistaBitacora());
+    }
+    if (!['vecino', 'comunitario', 'funcionario', 'veterinario', 'jefatura', 'admin'].includes(sesion.perfil)) {
       app.append(h('p', { class: 'ayuda' }, 'Su perfil solo puede consultar la agenda.'));
     }
   }
 
   async function iniciar() {
     try { config = await (await fetch('/api/consultorio/config')).json(); } catch (e) { aviso('error', 'No se pudo leer la configuración del servidor.'); }
-    if (sesion) { try { await cargarCitas(); } catch (e) { aviso('error', e.message); } }
+    if (sesion) {
+      try {
+        await cargarCitas();
+        if (['jefatura', 'admin'].includes(sesion.perfil)) await cargarBitacora();
+      } catch (e) {
+        aviso('error', e.message);
+      }
+    }
     dibujar();
   }
   iniciar();
