@@ -183,6 +183,15 @@ function diaHabil(dias, tz) {
   await prueba('mismo bloque y veterinario -> 409 BLOQUE_OCUPADO (RN-06)', async () => {
     esperar(await pedir('POST', '/api/consultorio/citas', 'tok-vecino2', { animalId: 'SIM-000003', inicio: bloque.inicio, veterinarioId: bloque.veterinarioId }), 409, 'BLOQUE_OCUPADO');
   });
+  await prueba('el mismo animal no puede tener dos citas a la misma hora, ni con otro veterinario -> 409 ANIMAL_OCUPADO', async () => {
+    esperar(await pedir('POST', '/api/consultorio/citas', 'tok-vecino1', { animalId: 'SIM-000001', inicio: bloque.inicio, motivo: 'Duplicada' }), 409, 'ANIMAL_OCUPADO');
+  });
+  await prueba('sin horario: dos citas seguidas del mismo animal caen en horas distintas', async () => {
+    const a = await pedir('POST', '/api/consultorio/citas', 'tok-vecino1', { animalId: 'SIM-000002' });
+    const b = await pedir('POST', '/api/consultorio/citas', 'tok-vecino1', { animalId: 'SIM-000002' });
+    esperar(a, 201); esperar(b, 201);
+    assert.notStrictEqual(a.datos.inicio, b.datos.inicio);
+  });
   await prueba('sin horario: asigna el primer bloque libre (repetible) -> 201', async () => {
     esperar(await pedir('POST', '/api/consultorio/citas', 'tok-vecino1', { animalId: 'SIM-000001' }), 201);
     esperar(await pedir('POST', '/api/consultorio/citas', 'tok-vecino1', { animalId: 'SIM-000001' }), 201);

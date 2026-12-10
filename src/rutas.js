@@ -130,6 +130,12 @@ function crearRutas(ctx) {
     return { status: 200, body: respuestaPaginada(libres.slice(skip, skip + limit), libres.length, page, limit) };
   }
 
+  // Un animal no puede estar en dos consultas a la misma hora, aunque sea con veterinarios distintos.
+  async function iniciosDelAnimal(animalId, excluirCitaId = null) {
+    const { datos } = await dao.listarCitas({ animalId }, 0, 1000);
+    return new Set(datos.filter((c) => c.activa && c.citaId !== excluirCitaId).map((c) => c.inicio));
+  }
+
   // ---------- POST /citas (CV-01 y CV-05) ----------
   async function crearCita({ usuario, token, body }) {
     // 1) Validar entradas (antes de llamar a ningún otro servicio)
@@ -196,8 +202,12 @@ function crearRutas(ctx) {
       return null;
     }
 
+    const propios = await iniciosDelAnimal(animalId);
     let cita = null;
     if (bloque) {
+      if (propios.has(bloque.inicio)) {
+        throw new HttpError(409, 'ANIMAL_OCUPADO', `El animal ${animalId} ya tiene una cita activa a esa hora`);
+      }
       cita = await intentar(bloque);
       if (!cita) throw new HttpError(409, 'BLOQUE_OCUPADO', 'Ese bloque ya tiene una cita activa');
     } else {
@@ -212,6 +222,7 @@ function crearRutas(ctx) {
           ocupados[v] = new Set(await dao.inicioOcupados(v, bloques[0].inicio, bloques[bloques.length - 1].fin));
         }
         for (const b of bloques) {
+          if (propios.has(b.inicio)) continue;
           if (candidatos.every((v) => ocupados[v].has(b.inicio))) continue;
           cita = await intentar(b);
           if (cita) break;
@@ -357,6 +368,9 @@ function crearRutas(ctx) {
     const ahora = ctx.ahora();
     if (new Date(cita.inicio).getTime() - ahora.getTime() < cfg.plazoCancelacionHoras * 60 * MIN) {
       throw new HttpError(409, 'REAGENDAMIENTO_FUERA_DE_PLAZO', `Solo se puede reagendar con al menos ${cfg.plazoCancelacionHoras} horas de anticipación`);
+    }
+    if ((await iniciosDelAnimal(cita.animalId, id)).has(nuevo.inicio)) {
+      throw new HttpError(409, 'ANIMAL_OCUPADO', `El animal ${cita.animalId} ya tiene una cita activa a esa hora`);
     }
     let nueva;
     try {
