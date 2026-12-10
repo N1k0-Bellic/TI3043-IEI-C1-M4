@@ -326,7 +326,7 @@
               h('td', {}, b.rut),
               h('td', {}, b.perfil),
               h('td', {}, b.accion),
-              h('td', {}, b.recurso || '—'))))),
+              h('td', {}, b.recurso || '—')))))),
       datos ? h('p', { class: 'ayuda' }, `${datos.total} registro(s) en total.`) : null);
   }
 
