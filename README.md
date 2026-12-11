@@ -35,6 +35,25 @@ curl -X POST http://localhost:4000/api/consultorio/citas/ausentes -H "Authorizat
 
 - Pruebas: `npm test`, sección "CV-06 Ausentes automáticas".
 
+  ## Entrega
+
+- **Commit mostrado en el video:** `8734c5f6e1a0f85f57b63c4629d540b5e443ed71 `
+- **Video demo:** https://youtu.be/DtEaALcVUjs
+- **Diapositivas:** (https://inacapmailcl-my.sharepoint.com/:p:/g/personal/patricio_lagos25_inacapmail_cl/IQANFSVPe7m2T5D3AygVa1CCAUT-1ncLpo4yJZrVEwJLsfo?e=kPqk9g)
+- **Módulo desplegado:** https://ti3043-iei-c1-m4.onrender.com
+  (plan gratuito: la primera carga puede tardar hasta 50 segundos)
+
+## Historias del módulo
+
+| ID | Historia | Responsable (GitHub) | Estado |
+|---|---|---|---|
+| CV-01 | Agendar una cita en un bloque libre de 30 minutos | natiee2 | Funciona |
+| CV-02 | Cancelar la cita hasta 24 horas antes | AndruColque | Funciona |
+| CV-03 | Registrar la atención y la ficha clínica | Patrolox468 | Funciona |
+| CV-04 | Consultar el historial clínico de mis animales | natiee2 / Patrolox468 / AndruColque | Funciona |
+| CV-05 | Agendar con mi RUT como responsable de un animal comunitario | N1k0-Bellic | Funciona |
+| CV-06 | Marcar ausencia automáticamente | Patrolox468 | Funciona |
+
 ## Variables de entorno
 
 | Variable | Obligatoria | Para qué |
@@ -88,10 +107,3 @@ public/           interfaz (login contra el núcleo, agendar, citas, atender, hi
 test/e2e.js       62 pruebas con núcleo y M1 simulados
 entrega.json      una verificación por historia
 ```
-
-## Video demo
-
-- Enlace: https://youtu.be/DtEaALcVUjs
-- Commit mostrado en el video: `8734c5f6e1a0f85f57b63c4629d540b5e443ed71 ` (rama `main`)
-- Módulo desplegado: https://ti3043-iei-c1-m4.onrender.com
-  (el plan gratuito se duerme: la primera carga puede tardar hasta 50 segundos)
