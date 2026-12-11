@@ -88,3 +88,10 @@ public/           interfaz (login contra el núcleo, agendar, citas, atender, hi
 test/e2e.js       62 pruebas con núcleo y M1 simulados
 entrega.json      una verificación por historia
 ```
+
+## Video demo
+
+- Enlace: https://youtu.be/DtEaALcVUjs
+- Commit mostrado en el video: `8734c5f6e1a0f85f57b63c4629d540b5e443ed71 ` (rama `main`)
+- Módulo desplegado: https://ti3043-iei-c1-m4.onrender.com
+  (el plan gratuito se duerme: la primera carga puede tardar hasta 50 segundos)
